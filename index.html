@@ -1,1 +1,105 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cloud File Storage</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #eef2f7;
+            margin: 0;
+            padding: 30px 15px;
+            text-align: center;
+        }
+
+        .container {
+            max-width: 500px;
+            margin: 40px auto;
+            background: white;
+            padding: 30px 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px #0002;
+        }
+
+        h1 {
+            color: #1d4ed8;
+        }
+
+        p {
+            color: #475569;
+        }
+
+        input {
+            margin: 20px 0;
+            max-width: 100%;
+        }
+
+        button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            font-size: 16px;
+        }
+
+        #message {
+            margin-top: 20px;
+            overflow-wrap: anywhere;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Cloud File Storage</h1>
+
+    <p>Upload and manage your files in the cloud.</p>
+
+    <h3>Select Your File</h3>
+
+    <input type="file" id="fileInput">
+
+    <br>
+
+    <button onclick="selectFile()">Select File</button>
+
+    <p id="message">Please select a file.</p>
+
+    <hr>
+
+    <h3>About Our Project</h3>
+
+    <p>
+        This project uses Amazon Web Services
+        to provide cloud-based file storage.
+    </p>
+
+    <p>Technologies: HTML, CSS, JavaScript, AWS S3, Lambda and Cognito.</p>
+
+</div>
+
+<script>
+function selectFile() {
+    const file = document.getElementById("fileInput").files[0];
+
+    if (!file) {
+        document.getElementById("message").innerText =
+            "Please select a file.";
+        return;
+    }
+
+    document.getElementById("message").innerText =
+        "Selected file: " + file.name +
+        ". AWS upload connection is being configured.";
+}
+</script>
+
+</body>
+</html>
+
