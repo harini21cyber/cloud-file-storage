@@ -2,104 +2,280 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cloud File Storage</title>
-
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: #eef2f7;
-            margin: 0;
-            padding: 30px 15px;
-            text-align: center;
-        }
-
-        .container {
-            max-width: 500px;
-            margin: 40px auto;
-            background: white;
-            padding: 30px 20px;
-            border-radius: 12px;
-            box-shadow: 0 4px 15px #0002;
-        }
-
-        h1 {
-            color: #1d4ed8;
-        }
-
-        p {
-            color: #475569;
-        }
-
-        input {
-            margin: 20px 0;
-            max-width: 100%;
-        }
-
-        button {
-            background: #2563eb;
-            color: white;
-            border: none;
-            padding: 12px 24px;
-            border-radius: 6px;
-            font-size: 16px;
-        }
-
-        #message {
-            margin-top: 20px;
-            overflow-wrap: anywhere;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cloud File Storage</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #eef2f7;
+  text-align: center;
+  padding: 25px 12px;
+}
+.container {
+  max-width: 500px;
+  margin: 30px auto;
+  padding: 25px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 4px 15px #0002;
+}
+h1 { color: #1d4ed8; }
+button {
+  background: #2563eb;
+  color: white;
+  border: 0;
+  padding: 12px 20px;
+  border-radius: 6px;
+  margin: 8px;
+}
+input { margin: 15px; max-width: 100%; }
+#message { overflow-wrap: anywhere; }
+</style>
 </head>
-
 <body>
-
 <div class="container">
+  <h1>Cloud File Storage</h1>
+  <p>Upload and manage your files in the cloud.</p>
 
-    <h1>Cloud File Storage</h1>
+  <button id="loginBtn" onclick="signIn()">Sign in</button>
+  <button id="logoutBtn" onclick="signOut()" hidden>Sign out</button>
 
-    <p>Upload and manage your files in the cloud.</p>
-
+  <div id="fileArea" hidden>
     <h3>Select Your File</h3>
-
     <input type="file" id="fileInput">
-
     <br>
+    <button id="uploadBtn" onclick="uploadFile()">Upload File</button>
+    <div id="fileList"></div>
+  </div>
 
-    <button onclick="selectFile()">Select File</button>
-
-    <p id="message">Please select a file.</p>
-
-    <hr>
-
-    <h3>About Our Project</h3>
-
-    <p>
-        This project uses Amazon Web Services
-        to provide cloud-based file storage.
-    </p>
-
-    <p>Technologies: HTML, CSS, JavaScript, AWS S3, Lambda and Cognito.</p>
-
+  <p id="message">Please sign in to continue.</p>
+  <hr>
+  <h3>About Our Project</h3>
+  <p>This project uses AWS for secure cloud-based file storage.</p>
+  <p>Technologies: HTML, CSS, JavaScript, S3, Lambda and Cognito.</p>
 </div>
 
 <script>
-function selectFile() {
-    const file = document.getElementById("fileInput").files[0];
+const COGNITO_DOMAIN = "https://ap-southeast-2omarydbty.auth.ap-southeast-2.amazoncognito.com";
+const CLIENT_ID = "1t1dvl75n54t90hfg64a7vrcsb";
+const API_URL = "https://y572b0gy06.execute-api.ap-southeast-2.amazonaws.com";
 
-    if (!file) {
-        document.getElementById("message").innerText =
-            "Please select a file.";
-        return;
+const REDIRECT_URI =
+  "https://harini21cyber.github.io/cloud-file-storage/";
+
+const message = document.getElementById("message");
+
+function base64url(bytes) {
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
+function randomString(length = 64) {
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  return base64url(bytes);
+}
+
+async function signIn() {
+  const verifier = randomString();
+  const state = randomString(32);
+
+  sessionStorage.setItem("pkce_verifier", verifier);
+  sessionStorage.setItem("oauth_state", state);
+
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(verifier)
+  );
+
+  const challenge = base64url(new Uint8Array(digest));
+
+  const url = new URL(COGNITO_DOMAIN + "/oauth2/authorize");
+  url.searchParams.set("response_type", "code");
+  url.searchParams.set("client_id", CLIENT_ID);
+  url.searchParams.set("redirect_uri", REDIRECT_URI);
+  url.searchParams.set("scope", "openid email");
+  url.searchParams.set("code_challenge_method", "S256");
+  url.searchParams.set("code_challenge", challenge);
+  url.searchParams.set("state", state);
+
+  window.location.href = url.toString();
+}
+
+async function handleCallback() {
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get("code");
+
+  if (!code) return;
+
+  const state = params.get("state");
+  const savedState = sessionStorage.getItem("oauth_state");
+  const verifier = sessionStorage.getItem("pkce_verifier");
+
+  if (!state || state !== savedState || !verifier) {
+    message.textContent = "Login verification failed. Please sign in again.";
+    return;
+  }
+
+  history.replaceState({}, document.title, REDIRECT_URI);
+
+  try {
+    const response = await fetch(COGNITO_DOMAIN + "/oauth2/token", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        client_id: CLIENT_ID,
+        code: code,
+        redirect_uri: REDIRECT_URI,
+        code_verifier: verifier
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok || !data.access_token) {
+      throw new Error("Token exchange failed.");
     }
 
-    document.getElementById("message").innerText =
-        "Selected file: " + file.name +
-        ". AWS upload connection is being configured.";
+    sessionStorage.setItem("access_token", data.access_token);
+    sessionStorage.removeItem("pkce_verifier");
+    sessionStorage.removeItem("oauth_state");
+  } catch (error) {
+    message.textContent = "Login failed. Please sign in again.";
+  }
 }
-</script>
 
+function updatePage() {
+  const loggedIn = !!sessionStorage.getItem("access_token");
+
+  document.getElementById("loginBtn").hidden = loggedIn;
+  document.getElementById("logoutBtn").hidden = !loggedIn;
+  document.getElementById("fileArea").hidden = !loggedIn;
+
+  if (loggedIn) message.textContent = "You are signed in.";
+}
+
+function signOut() {
+  sessionStorage.removeItem("access_token");
+  sessionStorage.removeItem("pkce_verifier");
+  sessionStorage.removeItem("oauth_state");
+
+  const url = new URL(COGNITO_DOMAIN + "/logout");
+  url.searchParams.set("client_id", CLIENT_ID);
+  url.searchParams.set("logout_uri", REDIRECT_URI);
+
+  window.location.href = url.toString();
+}
+
+async function uploadFile() {
+  const file = document.getElementById("fileInput").files[0];
+
+  if (!file) {
+    message.textContent = "Please select a file first.";
+    return;
+  }
+
+  const button = document.getElementById("uploadBtn");
+  button.disabled = true;
+  message.textContent = "Preparing upload...";
+
+  try {
+    const token = sessionStorage.getItem("access_token");
+    const contentType = file.type || "application/octet-stream";
+
+    const apiResponse = await fetch(API_URL + "/files", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + token,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        action: "upload",
+        filename: file.name,
+        content_type: contentType
+      })
+    });
+
+    const result = await apiResponse.json();
+
+    if (!apiResponse.ok || !result.upload_url) {
+      throw new Error(result.error || "Could not prepare upload.");
+    }
+
+    message.textContent = "Uploading file to S3...";
+
+    const uploadResponse = await fetch(result.upload_url, {
+      method: "PUT",
+      headers: { "Content-Type": contentType },
+      body: file
+    });
+
+    if (!uploadResponse.ok) {
+      throw new Error("S3 upload failed.");
+    }
+
+    const item = document.createElement("div");
+    const label = document.createElement("p");
+    label.textContent = file.name + " - Uploaded successfully";
+
+    const downloadButton = document.createElement("button");
+    downloadButton.textContent = "Download";
+    downloadButton.onclick = () => downloadFile(result.file_key);
+
+    item.append(label, downloadButton);
+    document.getElementById("fileList").appendChild(item);
+
+    message.textContent = "File uploaded successfully!";
+  } catch (error) {
+    message.textContent = "Upload error: " + error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function downloadFile(fileKey) {
+  message.textContent = "Preparing download...";
+
+  try {
+    const token = sessionStorage.getItem("access_token");
+
+    const response = await fetch(API_URL + "/files", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + token,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        action: "download",
+        file_key: fileKey
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.download_url) {
+      throw new Error(result.error || "Could not prepare download.");
+    }
+
+    window.location.href = result.download_url;
+    message.textContent = "Download started.";
+  } catch (error) {
+    message.textContent = "Download error: " + error.message;
+  }
+}
+
+async function startApp() {
+  await handleCallback();
+  updatePage();
+}
+
+startApp();
+</script>
 </body>
 </html>
-
